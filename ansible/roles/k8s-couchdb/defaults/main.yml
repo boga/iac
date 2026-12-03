@@ -1,0 +1,6 @@
+---
+namespace_name: couchdb
+couchdb_image: couchdb:3.4.3
+couchdb_storage_class: nfs-unraid
+couchdb_storage_size: 2Gi
+couchdb_tailscale_hostname: "obsidian-db.{{ tailscale_tailnet_name }}"

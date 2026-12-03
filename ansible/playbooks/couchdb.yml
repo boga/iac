@@ -1,0 +1,6 @@
+---
+- name: Install CouchDB for Obsidian LiveSync
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: k8s-couchdb

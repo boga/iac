@@ -87,3 +87,4 @@
 - ansible.builtin.import_playbook: "playbooks/observability.yml"
 - ansible.builtin.import_playbook: "playbooks/immich/main.yml"
 - ansible.builtin.import_playbook: "playbooks/homepage.yml"
+- ansible.builtin.import_playbook: "playbooks/couchdb.yml"

@@ -84,3 +84,14 @@ From your workstation:
 
 ```bash
 talosctl get disks --insecure -n <NODE_IP>
+```
+
+### CouchDB for Obsidian LiveSync
+
+The nastromo playbook includes a single CouchDB instance with a 2Gi `nfs-unraid` PVC and a Tailscale HTTPS ingress at `obsidian-db.<tailnet>`. Set `tailscale_tailnet_name` as for the other Tailscale ingresses. Before deployment, add these required variables to the encrypted `group_vars/all/vault.yml` using Ansible Vault (do not put plaintext credentials in Git):
+
+- `couchdb_admin_username`: CouchDB administrator username.
+- `couchdb_admin_password`: CouchDB administrator password.
+- `couchdb_erlang_cookie`: stable Erlang distribution cookie, kept secret and unchanged across restarts.
+
+Configure LiveSync to use the HTTPS URL and administrator credentials. The CORS configuration permits the Obsidian desktop and mobile origins. This is a single instance; backups are deferred and the PVC is not a backup. Confirm NFS permissions and CouchDB/NFS durability before deployment. Secret or ConfigMap changes require a pod restart; changing the administrator credentials may also require updating existing CouchDB configuration and clients.
