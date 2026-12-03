@@ -88,10 +88,15 @@ talosctl get disks --insecure -n <NODE_IP>
 
 ### CouchDB for Obsidian LiveSync
 
-The nastromo playbook includes a single CouchDB instance with a 2Gi `nfs-unraid` PVC and a Tailscale HTTPS ingress at `obsidian-db.<tailnet>`. Set `tailscale_tailnet_name` as for the other Tailscale ingresses. Before deployment, add these required variables to the encrypted `group_vars/all/vault.yml` using Ansible Vault (do not put plaintext credentials in Git):
+The nastromo playbook installs Apache CouchDB Helm chart 4.6.3 as a single CouchDB instance with a 2Gi `nfs-unraid` PVC and a Tailscale HTTPS ingress at `obsidian-db.<tailnet>`. Set `tailscale_tailnet_name` as for the other Tailscale ingresses. Before deployment, add these required variables to the encrypted `group_vars/all/vault.yml` using Ansible Vault (do not put plaintext credentials in Git):
 
 - `couchdb_admin_username`: CouchDB administrator username.
 - `couchdb_admin_password`: CouchDB administrator password.
 - `couchdb_erlang_cookie`: stable Erlang distribution cookie, kept secret and unchanged across restarts.
+- `couchdb_cookie_auth_secret`: a separate stable, secret CouchDB authentication cookie signing key.
+
+For chart 4.6.3's authenticated probes, both the administrator username and password must be nonempty and contain only ASCII letters, digits, `_`, or `-`. The role validates this without displaying their values. Use a sufficiently long, randomly generated password from that alphabet; whitespace and other characters are not supported by this configuration.
 
 Configure LiveSync to use the HTTPS URL and administrator credentials. The CORS configuration permits the Obsidian desktop and mobile origins. This is a single instance; backups are deferred and the PVC is not a backup. Confirm NFS permissions and CouchDB/NFS durability before deployment. Secret or ConfigMap changes require a pod restart; changing the administrator credentials may also require updating existing CouchDB configuration and clients.
+
+The chart creates a new StatefulSet PVC; it does not automatically adopt the previous `couchdb-data` PVC. The role stops before making changes if the legacy `couchdb` Deployment or `couchdb-data` PVC exists. Plan and verify a data migration before explicitly setting `couchdb_legacy_migration_acknowledged: true`; this override acknowledges the risk and does not migrate data. Do not run both workloads against the same data. Keep `couchdb_uuid` stable across upgrades. The old Deployment and PVC are not removed automatically.

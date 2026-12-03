@@ -17,6 +17,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: couchdb
+                name: {{ (couchdb_release_name ~ "-svc-couchdb") | to_json }}
                 port:
-                  name: http
+                  name: couchdb

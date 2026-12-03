@@ -1,4 +1,39 @@
 ---
+- name: Validate credentials for chart probes
+  ansible.builtin.assert:
+    that:
+      - couchdb_admin_username is defined
+      - couchdb_admin_username is string
+      - couchdb_admin_username is match('^[A-Za-z0-9_-]+\Z')
+      - couchdb_admin_password is defined
+      - couchdb_admin_password is string
+      - couchdb_admin_password is match('^[A-Za-z0-9_-]+\Z')
+    fail_msg: CouchDB administrator credentials do not meet the documented chart probe constraints.
+  no_log: true
+- name: Check for legacy CouchDB Deployment
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: Deployment
+    name: couchdb
+    namespace: "{{ namespace_name }}"
+  register: couchdb_legacy_deployment
+- name: Check for legacy CouchDB PVC
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: PersistentVolumeClaim
+    name: couchdb-data
+    namespace: "{{ namespace_name }}"
+  register: couchdb_legacy_pvc
+- name: Require acknowledgment of legacy CouchDB migration
+  ansible.builtin.assert:
+    that:
+      - >-
+        (couchdb_legacy_deployment.resources | length == 0 and
+         couchdb_legacy_pvc.resources | length == 0) or
+        couchdb_legacy_migration_acknowledged is sameas true
+    fail_msg: >-
+      Legacy CouchDB resources exist. Plan and verify data migration before setting
+      couchdb_legacy_migration_acknowledged to true; the chart uses a new PVC.
 - name: Create CouchDB namespace
   kubernetes.core.k8s:
     state: present
@@ -7,21 +42,72 @@
       kind: Namespace
       metadata:
         name: "{{ namespace_name }}"
-
 - name: Create CouchDB credentials
   kubernetes.core.k8s:
     state: present
     template: secret.yml.j2
   no_log: true
-
-- name: Deploy CouchDB
+- name: Add Apache CouchDB chart repository
+  kubernetes.core.helm_repository:
+    name: couchdb
+    repo_url: https://apache.github.io/couchdb-helm
+- name: Install CouchDB chart
+  kubernetes.core.helm:
+    name: "{{ couchdb_release_name }}"
+    namespace: "{{ namespace_name }}"
+    chart_ref: couchdb/couchdb
+    chart_version: "{{ couchdb_chart_version }}"
+    update_repo_cache: true
+    state: present
+    values:
+      clusterSize: 1
+      image:
+        repository: couchdb
+        tag: '3.5'
+      createAdminSecret: false
+      extraSecretName: couchdb
+      adminUsernameKey: username
+      adminPasswordKey: password
+      erlangCookieKey: cookie
+      cookieAuthSecretKey: cookieAuthSecret
+      persistentVolume:
+        enabled: true
+        storageClass: "{{ couchdb_storage_class }}"
+        size: "{{ couchdb_storage_size }}"
+      couchdbConfig:
+        couchdb:
+          uuid: "{{ couchdb_uuid }}"
+          single_node: true
+          max_document_size: 50000000
+        chttpd:
+          bind_address: any
+          require_valid_user: true
+          enable_cors: true
+          max_http_request_size: 4294967296
+        chttpd_auth:
+          require_valid_user: true
+        cors:
+          credentials: true
+          origins: 'app://obsidian.md, capacitor://localhost, http://localhost'
+          methods: 'GET, PUT, POST, HEAD, DELETE'
+          headers: >-
+            accept, authorization, content-type, origin, referer, x-csrf-token
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        seccompProfile:
+          type: RuntimeDefault
+  register: couchdb_install_result
+  retries: 3
+  delay: 10
+  until: couchdb_install_result is succeeded
+- name: Create CouchDB Tailscale ingress
   kubernetes.core.k8s:
     state: present
     namespace: "{{ namespace_name }}"
-    template: "{{ item }}"
-  loop:
-    - configmap.yml.j2
-    - pvc.yml.j2
-    - service.yml.j2
-    - deployment.yml.j2
-    - ingress.yml.j2
+    template: ingress.yml.j2
