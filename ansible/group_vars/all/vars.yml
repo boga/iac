@@ -16,3 +16,8 @@ paperless_oidc_client_id: "{{ vault_paperless_oidc_client_id }}"
 paperless_oidc_client_secret: "{{ vault_paperless_oidc_client_secret }}"
 
 proxmox_node_ip: "{{ vault_proxmox_node_ip }}"
+
+couchdb_admin_username: "{{ vault_couchdb_admin_username }}"
+couchdb_admin_password: "{{ vault_couchdb_admin_password }}"
+couchdb_erlang_cookie: "{{ vault_couchdb_erlang_cookie }}"
+couchdb_cookie_auth_secret: "{{ vault_couchdb_cookie_auth_secret }}"

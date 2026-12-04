@@ -1,0 +1,15 @@
+---
+- name: Install CouchDB for Obsidian LiveSync
+  hosts: localhost
+  gather_facts: false
+  roles:
+    - role: k8s-couchdb
+      vars:
+        namespace_name: couchdb
+        couchdb_chart_version: 4.6.3
+        couchdb_release_name: couchdb
+        couchdb_legacy_migration_acknowledged: false
+        couchdb_uuid: 6f768266ffa34bd68415a4431a6325e3
+        couchdb_storage_class: local-path
+        couchdb_storage_size: 2Gi
+        couchdb_tailscale_hostname: "obsidian-db.{{ tailscale_tailnet_name }}"

@@ -1,4 +1,5 @@
 [tools]
+helm = "latest"
 kubectl = "latest"
 python = "3"
 talosctl = "1.14.3"
